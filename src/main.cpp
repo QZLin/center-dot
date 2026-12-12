@@ -76,11 +76,16 @@ private:
     void notify(const wchar_t* text) const;
     void showMenu(POINT position);
     void onCommand(UINT command);
-    void setVisible(bool visible);
+    void toggleVisibility();
+    void syncVisibilityTracking();
+    void refreshVisibility();
     void startAdjusting();
     void stopAdjusting();
     void moveDot(WPARAM key);
-    void applySettings(const Settings& settings);
+    bool applySettings(const Settings& settings);
+
+    static constexpr UINT_PTR kRightButtonTimer = 1;
+    static constexpr UINT kRightButtonPollIntervalMs = 15;
 
     HINSTANCE instance_;
     HWND window_ = nullptr;
@@ -90,6 +95,8 @@ private:
     bool hotkeyRegistered_ = false;
     bool trayVersion4_ = false;
     bool settingsOpen_ = false;
+    bool visibleByUser_ = true;
+    bool rightButtonTimerActive_ = false;
     Settings settings_;
     std::wstring settingsPath_;
 };
@@ -130,8 +137,8 @@ int CenterDot::run() {
         return showError(L"Could not draw the crosshair window.");
     }
 
-    setVisible(true);
     addTrayIcon(); // If Explorer is not ready, TaskbarCreated will retry.
+    syncVisibilityTracking();
     hotkeyRegistered_ = RegisterHotKey(window_, kToggleHotkey, MOD_CONTROL | MOD_NOREPEAT, 'H') != FALSE;
     if (!hotkeyRegistered_) {
         notify(L"Ctrl+H is unavailable. Use the tray menu to show or hide the dot.");
@@ -176,7 +183,7 @@ LRESULT CenterDot::onMessage(UINT message, WPARAM wParam, LPARAM lParam) {
         return MA_NOACTIVATE;
     case WM_HOTKEY:
         if (wParam == kToggleHotkey) {
-            setVisible(!IsWindowVisible(window_));
+            toggleVisibility();
         }
         return 0;
     case kTrayMessage: {
@@ -204,7 +211,17 @@ LRESULT CenterDot::onMessage(UINT message, WPARAM wParam, LPARAM lParam) {
             saveSettings(settingsPath_, settings_);
         }
         return 0;
+    case WM_TIMER:
+        if (wParam == kRightButtonTimer && rightButtonTimerActive_) {
+            refreshVisibility();
+            return 0;
+        }
+        break;
     case WM_DESTROY: {
+        if (rightButtonTimerActive_) {
+            KillTimer(window_, kRightButtonTimer);
+            rightButtonTimerActive_ = false;
+        }
         stopAdjusting();
         if (hotkeyRegistered_) {
             UnregisterHotKey(window_, kToggleHotkey);
@@ -256,7 +273,7 @@ void CenterDot::showMenu(POINT position) {
     if (!menu) {
         return;
     }
-    AppendMenuW(menu, MF_STRING, kToggle, IsWindowVisible(window_) ? L"&Hide\tCtrl+H" : L"&Show\tCtrl+H");
+    AppendMenuW(menu, MF_STRING, kToggle, visibleByUser_ ? L"&Hide\tCtrl+H" : L"&Show\tCtrl+H");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING | (adjustmentHook_ ? MF_CHECKED : MF_UNCHECKED), kAdjust, L"&Adjust dot");
     AppendMenuW(menu, MF_STRING, kReset, L"&Reset dot");
@@ -276,7 +293,7 @@ void CenterDot::onCommand(UINT command) {
     }
     switch (command) {
     case kToggle:
-        setVisible(!IsWindowVisible(window_));
+        toggleVisibility();
         break;
     case kAdjust:
         if (adjustmentHook_) {
@@ -288,19 +305,20 @@ void CenterDot::onCommand(UINT command) {
     case kReset: {
         stopAdjusting();
         Settings defaults;
+        defaults.hideWhileRightButtonDown = settings_.hideWhileRightButtonDown;
         centerDot(defaults);
-        applySettings(defaults);
+        if (!applySettings(defaults)) {
+            MessageBoxW(window_, L"Could not update the crosshair window.", kTitle, MB_OK | MB_ICONERROR);
+        }
         break;
     }
     case kSettings: {
         stopAdjusting();
-        auto draft = settings_;
         settingsOpen_ = true;
-        const bool accepted = editSettings(instance_, window_, draft);
+        editSettings(instance_, window_, settings_, [this](const Settings& updated) {
+            return applySettings(updated);
+        });
         settingsOpen_ = false;
-        if (accepted) {
-            applySettings(draft);
-        }
         break;
     }
     case kAbout:
@@ -314,8 +332,33 @@ void CenterDot::onCommand(UINT command) {
     }
 }
 
-void CenterDot::setVisible(bool visible) {
-    if (visible) {
+void CenterDot::toggleVisibility() {
+    visibleByUser_ = !visibleByUser_;
+    syncVisibilityTracking();
+}
+
+void CenterDot::syncVisibilityTracking() {
+    // Poll only while the option can affect the dot, without intercepting mouse input.
+    const bool needsTimer = visibleByUser_ && settings_.hideWhileRightButtonDown;
+    if (needsTimer && !rightButtonTimerActive_) {
+        rightButtonTimerActive_ = SetTimer(window_, kRightButtonTimer, kRightButtonPollIntervalMs, nullptr) != 0;
+        if (!rightButtonTimerActive_) {
+            notify(L"Could not start right-button tracking. The dot will not hide on right-button hold.");
+        }
+    } else if (!needsTimer && rightButtonTimerActive_) {
+        KillTimer(window_, kRightButtonTimer);
+        rightButtonTimerActive_ = false;
+    }
+    refreshVisibility();
+}
+
+void CenterDot::refreshVisibility() {
+    const bool hiddenByRightButton = rightButtonTimerActive_ && (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
+    const bool shouldShow = visibleByUser_ && !hiddenByRightButton;
+    if (shouldShow == (IsWindowVisible(window_) != FALSE)) {
+        return;
+    }
+    if (shouldShow) {
         SetWindowPos(window_, HWND_TOPMOST, 0, 0, 0, 0,
                      SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
     } else {
@@ -360,15 +403,29 @@ void CenterDot::moveDot(WPARAM key) {
     }
 }
 
-void CenterDot::applySettings(const Settings& settings) {
-    if (drawDot(window_, settings)) {
-        settings_ = settings;
-    } else {
-        MessageBoxW(window_, L"Could not update the crosshair window.", kTitle, MB_OK | MB_ICONERROR);
+bool CenterDot::applySettings(const Settings& settings) {
+    if (!drawDot(window_, settings)) {
+        return false;
     }
+    settings_ = settings;
+    syncVisibilityTracking();
+    return true;
 }
 }
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
-    return CenterDot(instance).run();
+    // Keep the session-local marker alive from startup through the final settings save.
+    const HANDLE instanceMutex = CreateMutexExW(nullptr, L"Local\\CenterDot.Overlay.SingleInstance", 0, SYNCHRONIZE);
+    if (!instanceMutex) {
+        return 1;
+    }
+    // The overlay window also identifies older native builds without the mutex.
+    if (GetLastError() == ERROR_ALREADY_EXISTS || FindWindowW(kWindowClass, kTitle)) {
+        CloseHandle(instanceMutex);
+        return 0;
+    }
+
+    const int exitCode = CenterDot(instance).run();
+    CloseHandle(instanceMutex);
+    return exitCode;
 }

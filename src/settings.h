@@ -17,6 +17,7 @@ struct Settings {
     int size = 5;
     Argb contourColor = 0xff000000;
     Argb fillColor = 0xffffffff;
+    bool hideWhileRightButtonDown = false;
 };
 
 constexpr bool validCoordinate(int value) {

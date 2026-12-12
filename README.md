@@ -4,12 +4,15 @@ Center Dot is a small native Windows app that draws a click-through dot over the
 
 ## Usage
 
-Run `CenterDot.exe`. Right-click the Center Dot icon in the notification area to:
+Run `CenterDot.exe`. Only one copy runs per Windows session; duplicate launches exit silently.
+
+Right-click the Center Dot icon in the notification area to:
 
 - Show or hide the dot. You can also press **Ctrl+H**.
 - **Adjust dot** with the arrow keys. Press **Enter** or uncheck the menu item to stop adjusting.
 - **Reset dot** to its default appearance and center it on the primary display.
-- Open **Settings** to set the position, size, contour color and fill color.
+- Open **Settings** to set the position, size, contour color and fill color. **Apply** updates the dot without closing Settings; **OK** applies and closes. **Cancel** discards only edits that have not been applied.
+- Enable **Hide dot while holding the right mouse button** in Settings to hide the dot until you release the button. This is off by default and does not override a manual hide.
 - **Exit** and save your settings.
 
 ## Portable settings
@@ -18,12 +21,36 @@ The app reads `centerdot.ini` next to `CenterDot.exe`, regardless of the working
 
 ## Build
 
-On Windows, use CMake 3.20 or newer and a C++17 toolchain (MSVC with the Windows SDK, or MinGW-w64). No third-party runtime DLLs are needed to run the built EXE.
+### MinGW-w64 (recommended)
 
-```powershell
-cmake -S . -B cmake-build-win32
-cmake --build cmake-build-win32 --config Release
-ctest --test-dir cmake-build-win32 -C Release --output-on-failure
+Use x64 MinGW-w64 GCC, CMake 3.20 or newer, and Ninja. With MSYS2, run this in the **UCRT64** shell to install the toolchain:
+
+```sh
+pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
 ```
 
-For MinGW-w64 with Ninja, configure with `-G Ninja -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Release`. Distribute `CenterDot.exe` from the build directory (`Release/` for a multi-config build).
+Run these commands from the repository root:
+
+```sh
+cmake --preset mingw-release
+cmake --build --preset mingw-release --parallel
+ctest --preset mingw-release
+```
+
+Distribute `cmake-build-mingw/CenterDot.exe` on its own; no third-party runtime DLLs are needed.
+
+### MSVC (fallback)
+
+With Visual Studio's **Desktop development with C++** workload, the Windows SDK, and CMake 3.20 or newer:
+
+```powershell
+cmake -S . -B cmake-build-msvc -A x64
+cmake --build cmake-build-msvc --config Release --parallel
+ctest --test-dir cmake-build-msvc -C Release --output-on-failure
+```
+
+The fallback executable is `cmake-build-msvc/Release/CenterDot.exe`.
+
+### GitHub Actions
+
+The [Windows build workflow](.github/workflows/windows-build.yml) builds and tests MinGW on pushes and pull requests targeting `master` or `main`. Download the EXE from the run's `CenterDot-Windows-x64-MinGW` artifact. For the fallback, run the workflow manually with **Also build the MSVC fallback** checked.

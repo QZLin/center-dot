@@ -9,6 +9,7 @@
 namespace {
 struct DialogData {
     Settings draft;
+    const SettingsApplier& apply;
     COLORREF customColors[16]{};
 };
 
@@ -70,6 +71,8 @@ INT_PTR CALLBACK settingsProc(HWND dialog, UINT message, WPARAM wParam, LPARAM l
         showSize(dialog);
         SetDlgItemTextW(dialog, IDC_CONTOUR, formatColor(settings.contourColor).c_str());
         SetDlgItemTextW(dialog, IDC_FILL, formatColor(settings.fillColor).c_str());
+        CheckDlgButton(dialog, IDC_HIDE_WHILE_RBUTTON,
+                       settings.hideWhileRightButtonDown ? BST_CHECKED : BST_UNCHECKED);
         return TRUE;
     }
     auto* data = reinterpret_cast<DialogData*>(GetWindowLongPtrW(dialog, DWLP_USER));
@@ -85,7 +88,8 @@ INT_PTR CALLBACK settingsProc(HWND dialog, UINT message, WPARAM wParam, LPARAM l
     }
     const int id = LOWORD(wParam);
     switch (id) {
-    case IDOK: {
+    case IDOK:
+    case IDC_APPLY_SETTINGS: {
         const auto x = readCoordinate(dialog, IDC_POSITION_X);
         const auto y = readCoordinate(dialog, IDC_POSITION_Y);
         const int size = getSize(dialog);
@@ -97,7 +101,12 @@ INT_PTR CALLBACK settingsProc(HWND dialog, UINT message, WPARAM wParam, LPARAM l
         data->draft.size = size;
         data->draft.x = *x - size / 2;
         data->draft.y = *y - size / 2;
-        EndDialog(dialog, IDOK);
+        data->draft.hideWhileRightButtonDown = IsDlgButtonChecked(dialog, IDC_HIDE_WHILE_RBUTTON) == BST_CHECKED;
+        if (!data->apply(data->draft)) {
+            MessageBoxW(dialog, L"Could not update the crosshair window.", L"Center Dot Settings", MB_OK | MB_ICONERROR);
+        } else if (id == IDOK) {
+            EndDialog(dialog, IDOK);
+        }
         return TRUE;
     }
     case IDCANCEL:
@@ -117,16 +126,11 @@ INT_PTR CALLBACK settingsProc(HWND dialog, UINT message, WPARAM wParam, LPARAM l
 }
 }
 
-bool editSettings(HINSTANCE instance, HWND owner, Settings& settings) {
-    DialogData data{settings};
+void editSettings(HINSTANCE instance, HWND owner, const Settings& settings, const SettingsApplier& apply) {
+    DialogData data{settings, apply};
     const auto result = DialogBoxParamW(instance, MAKEINTRESOURCEW(IDD_SETTINGS), owner,
                                        settingsProc, reinterpret_cast<LPARAM>(&data));
-    if (result == IDOK) {
-        settings = data.draft;
-        return true;
-    }
     if (result == -1) {
         MessageBoxW(owner, L"Could not open the settings dialog.", L"Center Dot", MB_OK | MB_ICONERROR);
     }
-    return false;
 }

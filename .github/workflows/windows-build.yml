@@ -1,0 +1,67 @@
+name: Windows build
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+  workflow_dispatch:
+    inputs:
+      build_msvc:
+        description: Also build the MSVC fallback
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  mingw:
+    name: MinGW-w64 x64
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+      - name: Configure
+        run: cmake --preset mingw-release
+      - name: Build
+        run: cmake --build --preset mingw-release --parallel
+      - name: Test
+        run: ctest --preset mingw-release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: CenterDot-Windows-x64-MinGW
+          path: cmake-build-mingw/CenterDot.exe
+          if-no-files-found: error
+
+  msvc:
+    name: MSVC x64 (fallback)
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_msvc }}
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Configure
+        run: cmake -S . -B cmake-build-msvc -G "Visual Studio 17 2022" -A x64
+      - name: Build
+        run: cmake --build cmake-build-msvc --config Release --parallel
+      - name: Test
+        run: ctest --test-dir cmake-build-msvc -C Release --output-on-failure
+      - uses: actions/upload-artifact@v7
+        with:
+          name: CenterDot-Windows-x64-MSVC
+          path: cmake-build-msvc/Release/CenterDot.exe
+          if-no-files-found: error

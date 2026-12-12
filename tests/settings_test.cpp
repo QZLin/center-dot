@@ -50,15 +50,21 @@ int main() try {
     bool hasPosition = true;
     const auto defaults = loadSettings(path, hasPosition);
     check(!hasPosition && !fs::exists(path) && defaults.size == 5 &&
-          defaults.contourColor == 0xff000000 && defaults.fillColor == 0xffffffff,
+          defaults.contourColor == 0xff000000 && defaults.fillColor == 0xffffffff &&
+          !defaults.hideWhileRightButtonDown,
           "Missing INI did not use defaults");
 
-    const Settings changed{-24, 700, 20, 0xbd123456, 0xff11aa22};
+    Settings changed{-24, 700, 20, 0xbd123456, 0xff11aa22, true};
     check(saveSettings(path, changed) && fs::exists(path), "Could not create portable INI at a Unicode path");
     const auto restored = loadSettings(path, hasPosition);
     check(hasPosition && restored.x == changed.x && restored.y == changed.y && restored.size == changed.size &&
-          restored.contourColor == changed.contourColor && restored.fillColor == changed.fillColor,
-          "Portable INI did not preserve position, size and colors");
+          restored.contourColor == changed.contourColor && restored.fillColor == changed.fillColor &&
+          restored.hideWhileRightButtonDown,
+          "Portable INI did not preserve position, size, colors and right-button hiding");
+
+    changed.hideWhileRightButtonDown = false;
+    check(saveSettings(path, changed) && !loadSettings(path, hasPosition).hideWhileRightButtonDown,
+          "Disabling right-button hiding did not persist");
 
     {
         std::ofstream ini(scratch.path / kTestIni, std::ios::binary | std::ios::trunc);
@@ -68,18 +74,19 @@ int main() try {
     }
     const auto legacy = loadSettings(path, hasPosition);
     check(hasPosition && legacy.x == 350 && legacy.y == 240 && legacy.size == 7 &&
-          legacy.contourColor == 0xff101010 && legacy.fillColor == 0xffabcdef,
+          legacy.contourColor == 0xff101010 && legacy.fillColor == 0xffabcdef && !legacy.hideWhileRightButtonDown,
           "Existing Center Dot INI format did not load");
 
     {
         std::ofstream ini(scratch.path / kTestIni, std::ios::binary | std::ios::trunc);
-        ini << "[General]\nx=44junk\ny=1\nsize=200\ncontourColor=#nothex!\nfillColor=#88112233\n";
+        ini << "[General]\nx=44junk\ny=1\nsize=200\ncontourColor=#nothex!\nfillColor=#88112233\n"
+               "hideWhileRightButtonDown=2\n";
         ini.close();
         check(ini.good(), "Could not write invalid-value fixture");
     }
     const auto invalid = loadSettings(path, hasPosition);
     check(!hasPosition && invalid.size == defaults.size && invalid.contourColor == defaults.contourColor &&
-          invalid.fillColor == 0x88112233,
+          invalid.fillColor == 0x88112233 && !invalid.hideWhileRightButtonDown,
           "Invalid values did not fall back independently");
     check(!saveSettings((scratch.path / L"absent" / kTestIni).native(), changed),
           "Save did not report an inaccessible path");

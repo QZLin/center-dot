@@ -98,6 +98,7 @@ Settings loadSettings(const std::wstring& path, bool& hasPosition) {
     }
     settings.contourColor = parseColor(readValue(path, L"contourColor")).value_or(settings.contourColor);
     settings.fillColor = parseColor(readValue(path, L"fillColor")).value_or(settings.fillColor);
+    settings.hideWhileRightButtonDown = parseInteger(readValue(path, L"hideWhileRightButtonDown").c_str()) == 1;
     return settings;
 }
 
@@ -112,5 +113,6 @@ bool saveSettings(const std::wstring& path, const Settings& settings) {
            writeValue(L"y", std::to_wstring(settings.y)) &&
            writeValue(L"size", std::to_wstring(settings.size)) &&
            writeValue(L"contourColor", formatColor(settings.contourColor)) &&
-           writeValue(L"fillColor", formatColor(settings.fillColor));
+           writeValue(L"fillColor", formatColor(settings.fillColor)) &&
+           writeValue(L"hideWhileRightButtonDown", settings.hideWhileRightButtonDown ? L"1" : L"0");
 }
