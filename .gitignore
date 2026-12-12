@@ -1,17 +1,10 @@
-# Covers JetBrains IDEs and QtCreator
-# Reference (JetBrains): https://intellij-support.jetbrains.com/hc/en-us/articles/206544839
-
-# User-specific stuff
+# JetBrains IDE user files
 .idea/**/workspace.xml
 .idea/**/tasks.xml
 .idea/**/usage.statistics.xml
 .idea/**/dictionaries
 .idea/**/shelf
-
-# Generated files
 .idea/**/contentModel.xml
-
-# Sensitive or high-churn files
 .idea/**/dataSources/
 .idea/**/dataSources.ids
 .idea/**/dataSources.local.xml
@@ -19,17 +12,20 @@
 .idea/**/dynamic.xml
 .idea/**/uiDesigner.xml
 .idea/**/dbnavigator.xml
-
-# CMake
-cmake-build-*/
 .idea/.name
 .idea/misc.xml
 .idea/modules.xml
-.idea/qclockie.iml
 .idea/vcs.xml
-bin/
 
-# C++ objects and libs
+# Local builds and configuration
+/build/
+/out/
+/.vs/
+cmake-build-*/
+bin/
+centerdot.ini
+
+# C++ objects and libraries
 *.slo
 *.lo
 *.o
@@ -38,25 +34,3 @@ bin/
 *.so
 *.dll
 *.dylib
-
-# Qt-es
-/.qmake.cache
-/.qmake.stash
-*.pro.user
-*.pro.user.*
-*.qbs.user
-*.qbs.user.*
-*.moc
-qrc_*.cpp
-ui_*.h
-Makefile*
-
-# QtCreator
-*.autosave
-
-# QtCtreator Qml
-*.qmlproject.user
-*.qmlproject.user.*
-
-# QtCreator CMake
-CMakeLists.txt.user*

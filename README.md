@@ -1,28 +1,29 @@
 # Center Dot
 
-Center Dot is a Windows application that renders a dot in the center of the screen. It is useful for PC games that do not provide a crosshair.
-
-Note that this only works, when using the "borderless window" mode of games, as CenterDot is only a "Windows window" that places itself over the game window and stays on top. Adding a crosshair to a game in fullscreen mode would require more DirectX hacking and may be suspicous to anti-cheat engines.
-
-![grafik](https://user-images.githubusercontent.com/5735788/216760639-e13a3e86-af15-4e8e-8cda-eaf984ee96d0.png)
+Center Dot is a small native Windows app that draws a click-through dot over the screen. It works with windowed and borderless-windowed games, not exclusive fullscreen.
 
 ## Usage
 
-Start CenterDot.exe.
-A little crosshair should appear on the screen.
-The crosshair should stay visible in games using borderless window mode.
+Run `CenterDot.exe`. Right-click the Center Dot icon in the notification area to:
 
-When the program is running it does not appear in the task bar but is accessible as a notification icon via the systray (notification bar):
+- Show or hide the dot. You can also press **Ctrl+H**.
+- **Adjust dot** with the arrow keys. Press **Enter** or uncheck the menu item to stop adjusting.
+- **Reset dot** to its default appearance and center it on the primary display.
+- Open **Settings** to set the position, size, contour color and fill color.
+- **Exit** and save your settings.
 
-![grafik](https://user-images.githubusercontent.com/5735788/216760715-c025ff34-980a-4338-934d-8a190f226fc3.png)
+## Portable settings
 
-From there you can access a context menu using right click on the icon. 
+The app reads `centerdot.ini` next to `CenterDot.exe`, regardless of the working directory, and creates or updates it on normal exit. Keep that folder writable and copy the INI alongside the EXE to keep your settings when moving the app. You can reuse an existing Center Dot INI by copying it there while the app is closed.
 
-The dot can be shown/hidden using the menu entry. 
-There is also a shortcut/hotkey to show/hide the crosshair in-game: <kbd>Ctrl</kbd> + <kbd>H</kbd>
+## Build
 
-Using the option "Adjust dot" you can move the crosshair/dot to another position using the arrow keys on your keyboard. When done, click the menu entry "Adjust dot" again to disable the adjustment mode.
+On Windows, use CMake 3.20 or newer and a C++17 toolchain (MSVC with the Windows SDK, or MinGW-w64). No third-party runtime DLLs are needed to run the built EXE.
 
-Using the option "Reset dot" the dot is re-aligned to the center of your primary screen.
+```powershell
+cmake -S . -B cmake-build-win32
+cmake --build cmake-build-win32 --config Release
+ctest --test-dir cmake-build-win32 -C Release --output-on-failure
+```
 
-The context menu entry "Exit" quits the application and removes the crosshair.
+For MinGW-w64 with Ninja, configure with `-G Ninja -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Release`. Distribute `CenterDot.exe` from the build directory (`Release/` for a multi-config build).

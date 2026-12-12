@@ -1,1 +1,31 @@
-IDI_ICON1               ICON    DISCARDABLE     "centerdot.ico"
+#include <windows.h>
+#include <commctrl.h>
+#include "resource.h"
+
+IDI_CENTERDOT ICON "centerdot.ico"
+1 RT_MANIFEST "centerdot.manifest"
+
+IDD_SETTINGS DIALOGEX 0, 0, 209, 156
+STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Center Dot Settings"
+FONT 9, "Segoe UI"
+BEGIN
+    LTEXT           "Center position (screen pixels):", -1, 8, 9, 124, 10
+    LTEXT           "X:", -1, 8, 25, 10, 10
+    EDITTEXT        IDC_POSITION_X, 20, 23, 52, 14, ES_AUTOHSCROLL
+    LTEXT           "Y:", -1, 79, 25, 10, 10
+    EDITTEXT        IDC_POSITION_Y, 91, 23, 52, 14, ES_AUTOHSCROLL
+    PUSHBUTTON      "Up", IDC_UP, 49, 43, 36, 14
+    PUSHBUTTON      "Left", IDC_LEFT, 8, 59, 36, 14
+    PUSHBUTTON      "Down", IDC_DOWN, 49, 59, 36, 14
+    PUSHBUTTON      "Right", IDC_RIGHT, 90, 59, 36, 14
+    LTEXT           "Size:", -1, 8, 88, 28, 10
+    CONTROL         "", IDC_DOT_SIZE, "msctls_trackbar32", TBS_AUTOTICKS | WS_TABSTOP, 36, 81, 132, 22
+    LTEXT           "", IDC_DOT_SIZE_VALUE, 174, 88, 28, 10
+    LTEXT           "Contour:", -1, 8, 111, 34, 10
+    PUSHBUTTON      "", IDC_CONTOUR, 44, 108, 56, 15
+    LTEXT           "Fill:", -1, 115, 111, 20, 10
+    PUSHBUTTON      "", IDC_FILL, 136, 108, 56, 15
+    DEFPUSHBUTTON   "OK", IDOK, 93, 133, 50, 15
+    PUSHBUTTON      "Cancel", IDCANCEL, 151, 133, 50, 15
+END

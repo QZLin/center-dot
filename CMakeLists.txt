@@ -1,53 +1,48 @@
-cmake_minimum_required(VERSION 3.13)
-project(CenterDot)
+cmake_minimum_required(VERSION 3.20)
+project(CenterDot VERSION 1.1.0 LANGUAGES CXX)
 
-# version number
-set (CENTER_DOT_VERSION_MAJOR 1)
-set (CENTER_DOT_VERSION_MINOR 1)
-set (CENTER_DOT_VERSION_REVISION 0)
+if(NOT WIN32)
+    message(FATAL_ERROR "Center Dot requires Windows.")
+endif()
+enable_language(RC)
 
-set(CMAKE_CXX_STANDARD 14)
-
-configure_file (
-    "${PROJECT_SOURCE_DIR}/src/version_number.h.in"
-    "${PROJECT_SOURCE_DIR}/src/version_number.h"
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+add_compile_definitions(UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+add_compile_options(
+    "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/W4>"
+    "$<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang>:-Wall;-Wextra;-Wpedantic>"
 )
 
-# call find_package for required Qt packages
-find_package(Qt5Core REQUIRED)
-find_package(Qt5Widgets REQUIRED)
-find_package(Qt5Gui REQUIRED)
+add_library(centerdot_settings STATIC src/settings.cpp)
+target_include_directories(centerdot_settings PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 
-set(CMAKE_AUTOMOC ON) # Handle the Qt MOC (Meta object code) generation automatically
-set(CMAKE_AUTOUIC ON) # Handle the Qt UIC (Forms) code generation automatically
-set(CMAKE_AUTORCC ON) # Handle the Qt RCC (Resources) code generation automatically
-
-# set directory containing Qt includes and libraries for MinGW
-if(WIN32)
-    set(CMAKE_PREFIX_PATH "C:\\Dev\\Qt\\5.12.2\\mingw73_64\\lib\\cmake") # To be modified pointing to Qt CMake libs dir
+add_executable(CenterDot WIN32
+    src/main.cpp
+    src/overlay.cpp
+    src/settings_dialog.cpp
+    src/centerdot.rc
+)
+set_property(SOURCE src/centerdot.rc PROPERTY OBJECT_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/centerdot.ico;${CMAKE_CURRENT_SOURCE_DIR}/src/centerdot.manifest"
+)
+target_compile_definitions(CenterDot PRIVATE "CENTER_DOT_VERSION=L\"${PROJECT_VERSION}\"")
+target_link_libraries(CenterDot PRIVATE centerdot_settings user32 gdi32 shell32 comctl32 comdlg32)
+if(MINGW)
+    target_link_options(CenterDot PRIVATE -municode -static)
+elseif(MSVC)
+    # The resource file already embeds the application manifest.
+    target_link_options(CenterDot PRIVATE /MANIFEST:NO)
 endif()
 
-# compiler flags
-# note: option -D__NO_INLINE__ necessary due to MinGW bug, can maybe removed later
-#set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -Wall")
-#set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -mwindows -D__NO_INLINE__")
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${Qt5Widgets_EXECUTABLE_COMPILE_FLAGS} -Wall")
-
-# source files to be compiled
-set(SOURCE_FILES
-    src/main.cpp
-    src/mainwindow.cpp
-    src/mainwindow.h
-    src/settingsdata.h
-    src/settingsdialog.cpp
-    src/settingsdialog.h
-    src/version_number.h
-    src/version_number.h.in
-    src/winkeyboardhook.cpp
-    src/winkeyboardhook.h)
-
-# set exectuable name
-add_executable(${CMAKE_PROJECT_NAME} ${SOURCE_FILES})
-
-# link against Qt libraries
-target_link_libraries(${CMAKE_PROJECT_NAME} Qt5::Core Qt5::Widgets Qt5::Gui)
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(centerdot_settings_test tests/settings_test.cpp)
+    target_link_libraries(centerdot_settings_test PRIVATE centerdot_settings)
+    if(MINGW)
+        target_link_options(centerdot_settings_test PRIVATE -static)
+    endif()
+    add_test(NAME portable_settings COMMAND centerdot_settings_test)
+endif()

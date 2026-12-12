@@ -1,0 +1,14 @@
+#pragma once
+
+#define IDI_CENTERDOT 101
+#define IDD_SETTINGS 102
+#define IDC_POSITION_X 1001
+#define IDC_POSITION_Y 1002
+#define IDC_UP 1003
+#define IDC_DOWN 1004
+#define IDC_LEFT 1005
+#define IDC_RIGHT 1006
+#define IDC_DOT_SIZE 1007
+#define IDC_DOT_SIZE_VALUE 1008
+#define IDC_CONTOUR 1009
+#define IDC_FILL 1010
